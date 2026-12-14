@@ -11,8 +11,7 @@
         <p><?= h($item['name']) ?> × <?= h($item['quantity']) ?>
             <b><?= yen($item['unit_price'] * $item['quantity']) ?></b></p>
     <?php endforeach; ?>
-    <p>送料 <b><?= yen((int) $order['shipping']) ?></b></p>
-    <p>お支払い合計 <strong><?= yen($confirmation['total']) ?></strong></p>
+    <?php showOrderAmounts($order); ?>
 </section>
 <?php if (isset($order['payment_reference'])): ?>
     <p>ダミー決済受付番号　<?= h($order['payment_reference']) ?></p>
@@ -21,5 +20,5 @@
 <p><?= h($order['address']) ?></p>
 <p>希望日　<?= h($order['delivery_date'] ?? '指定なし') ?></p>
 <?php if ($order['note'] !== ''): ?>
-    <p class="delivery-note">配送メモ　<?= $noteHtml ?></p>
+    <p class="delivery-note">配送メモ　<?= h($confirmation['delivery_note']) ?></p>
 <?php endif; ?>

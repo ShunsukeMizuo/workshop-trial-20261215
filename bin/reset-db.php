@@ -13,6 +13,23 @@ if (
     )->fetchColumn() &&
     query('SELECT COUNT(*) FROM members WHERE is_staff = 1')->fetchColumn()
 ) {
+    // 既存の店舗にも包装料の列を追加する。過去の注文の包装料は0円。
+    $pdo->exec('ALTER TABLE orders ADD COLUMN IF NOT EXISTS gift_fee INT UNSIGNED NOT NULL DEFAULT 0');
+    $pdo->exec("ALTER TABLE orders
+        ADD COLUMN IF NOT EXISTS coupon_code VARCHAR(16) NOT NULL DEFAULT '',
+        ADD COLUMN IF NOT EXISTS discount BIGINT UNSIGNED NOT NULL DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS cold_fee INT UNSIGNED NOT NULL DEFAULT 0");
+    // 第2部で作った注文を残し、見本の地酒の登録ミスだけを訂正する。
+    query("UPDATE products SET tax_class='お酒', revision=revision+1 WHERE id=7 AND name='香川の地酒（720ml）' AND tax_class='食品'");
+    // 古い初期データの空だった見本メモを、本人の注文にだけ補う。
+    $archive = workshopOrderArchive();
+    foreach ($archive['orders'] as $sample) {
+        if ($sample['note'] !== '') {
+            query("UPDATE orders o JOIN members m ON m.id=o.member_id SET o.note=?
+                   WHERE o.id=? AND o.member_id=? AND m.email=? AND o.note=''",
+                [$sample['note'], $sample['id'], $sample['member_id'], $archive['accounts'][$sample['member_id']]]);
+        }
+    }
     exit("初期データを確認しました。\n");
 }
 $passfile = storageDir() . '/staff-password';
