@@ -1,0 +1,33 @@
+services:
+  shop:
+    build: .
+    working_dir: /workspace
+    environment:
+      DB_HOST: db
+      DB_NAME: workshop
+      DB_USER: shop
+      DB_PASSWORD: local-shop
+    volumes:
+      - .:/workspace
+    ports:
+      - "127.0.0.1:${SHOP_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["php", "-S", "0.0.0.0:8080", "-t", "public"]
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: workshop
+      MARIADB_USER: shop
+      MARIADB_PASSWORD: local-shop
+      MARIADB_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - shop-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 4s
+      retries: 40
+volumes:
+  shop-data: {}
