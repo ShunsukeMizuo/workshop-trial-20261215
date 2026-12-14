@@ -20,7 +20,9 @@ if (isPost()) {
         $error = '商品と数量を確認してください。';
     } else {
         $new = $action === 'add' ? ($_SESSION['cart'][$id] ?? 0) + $quantity : $quantity;
-        if ($new > $item['stock']) {
+        if ($new > MAX_QUANTITY_PER_PRODUCT) {
+            $error = '同じ商品は1注文につき' . MAX_QUANTITY_PER_PRODUCT . '個までです。';
+        } elseif ($new > $item['stock']) {
             $error = '在庫を超える数量は指定できません。';
         } else {
             $_SESSION['cart'][$id] = $new;
@@ -28,6 +30,9 @@ if (isPost()) {
     }
     if ($error === '') {
         unset($_SESSION['checkout']);
+        if (!$_SESSION['cart']) {
+            unset($_SESSION['gift_wrap']);
+        }
         redirect('/cart.php');
     }
 }
@@ -51,17 +56,19 @@ pageStart('カート');
     <form class="inline" method="post"><?= csrfField() ?>
         <input type="hidden" name="id" value="<?= $row['id'] ?>">
         <label>数量
-            <input type="number" name="quantity" min="1" max="<?= $row['stock'] ?>" value="<?= $row['quantity'] ?>" required>
+            <input type="number" name="quantity" min="1" max="<?= min($row['stock'], MAX_QUANTITY_PER_PRODUCT) ?>" value="<?= $row['quantity'] ?>" required>
         </label>
         <button name="action" value="set" class="secondary">更新</button>
         <button name="action" value="remove" class="link" formnovalidate>削除</button>
     </form>
 </article>
-<?php endforeach; $shipping = shippingFee($subtotal); ?>
+<?php endforeach; $shipping = shippingFee($subtotal); $giftFee = giftFee($_SESSION['gift_wrap'] ?? false); ?>
 <section class="summary">
     <p>商品合計 <b><?= yen($subtotal) ?></b></p>
     <p>送料 <b><?= yen($shipping) ?></b></p>
-    <p>お支払い合計 <strong><?= yen($subtotal + $shipping) ?></strong></p>
+    <p><?= $shipping === 0 ? '送料無料です。' : 'あと' . number_format(5000 - $subtotal) . '円で送料無料です。' ?></p>
+    <?php if ($giftFee): ?><p>のし付きギフト包装 <b><?= yen($giftFee) ?></b></p><?php endif; ?>
+    <p>お支払い合計 <strong><?= yen($subtotal + $shipping + $giftFee) ?></strong></p>
     <a class="button" href="/checkout.php">注文手続きへ</a>
 </section>
 <?php endif; pageEnd(); ?>
